@@ -1,3 +1,6 @@
+// Permet à l’administrateur de démo de rechercher, créer, modifier, suspendre ou supprimer un
+// compte fictif.
+
 import 'package:flutter/material.dart';
 import '../forum_controller.dart';
 import '../models.dart';
@@ -13,6 +16,8 @@ class UtilisateursPage extends StatefulWidget {
 
 class _UtilisateursPageState extends State<UtilisateursPage> {
   String _recherche = '';
+  // Toucher un utilisateur ouvre le menu. Le choix renvoyé détermine quelle action effectuer
+  // sur le compte de démo.
   Future<void> _actions(Utilisateur compte) async {
     final action = await showModalBottomSheet<String>(
       context: context,
@@ -93,6 +98,8 @@ class _UtilisateursPageState extends State<UtilisateursPage> {
 
   @override
   Widget build(BuildContext context) {
+    // À chaque saisie, setState relance build. Le compteur et les lignes utilisent la liste
+    // filtrée par nom.
     final comptes = widget.controller.utilisateurs
         .where(
           (u) => u.nomComplet.toLowerCase().contains(_recherche.toLowerCase()),
@@ -140,6 +147,7 @@ class _UtilisateursPageState extends State<UtilisateursPage> {
                 ),
               ),
               const SizedBox(height: 20),
+              // « Ajouter un utilisateur » ouvre le formulaire commun sans compte à préremplir.
               FilledButton.icon(
                 onPressed: () => Navigator.push(
                   context,

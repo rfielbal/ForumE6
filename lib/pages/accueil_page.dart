@@ -1,3 +1,6 @@
+// Affiche le fil, ses filtres et les onglets, et permet de choisir entre l’API et la démo
+// locale.
+
 import 'package:flutter/material.dart';
 import '../forum_controller.dart';
 import '../theme.dart';
@@ -19,6 +22,8 @@ class _AccueilPageState extends State<AccueilPage> {
   int _onglet = 0; // 0 = Forum, 1 = Profil, 2 = Gestion (indépendant du rôle).
   bool _mesMessages = false;
 
+  // Le bouton « + Message » vérifie le droit d’écrire, puis attend le résultat de la page de
+  // rédaction.
   Future<void> _nouveauMessage() async {
     if (!await demanderConnexion(context, widget.controller) || !mounted) {
       return;
@@ -41,6 +46,8 @@ class _AccueilPageState extends State<AccueilPage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
+    // Quand le contrôleur appelle notifyListeners(), le builder relit son état et reconstruit
+    // l’accueil.
     listenable: widget.controller,
     builder: (context, _) {
       final c = widget.controller;
@@ -59,6 +66,8 @@ class _AccueilPageState extends State<AccueilPage> {
             if (onglet == 0)
               IconButton(
                 tooltip: 'Actualiser les vrais messages',
+                // La flèche recharge le fil API, même en démo. Un callback nul désactive le
+                // bouton pendant la lecture.
                 onPressed: c.chargement ? null : c.chargerMessages,
                 icon: const Icon(Icons.refresh),
               ),
@@ -134,6 +143,8 @@ class _AccueilPageState extends State<AccueilPage> {
                   _mesMessages = true;
                 }),
               ),
+        // « + Message » ouvre la rédaction depuis l’onglet Forum. L’envoi se fait dans le
+        // formulaire.
         floatingActionButton: onglet == 0
             ? FloatingActionButton.extended(
                 onPressed: _nouveauMessage,
@@ -147,6 +158,8 @@ class _AccueilPageState extends State<AccueilPage> {
               : onglet == 1
               ? (c.estAdmin ? 2 : 1)
               : 0,
+          // L’ajout de Gestion change la position de Profil dans la barre. _onglet garde les
+          // mêmes valeurs.
           onDestinationSelected: (index) => setState(() {
             _onglet = index == 0
                 ? 0
@@ -179,6 +192,8 @@ class _AccueilPageState extends State<AccueilPage> {
     if (!c.demonstration && c.chargement) {
       return const Center(child: CircularProgressIndicator());
     }
+    // Après un échec, le fil affiche l’erreur même si des messages d’une lecture précédente
+    // sont encore en RAM.
     if (!c.demonstration && c.erreur != null) {
       return EtatVide(
         'Connexion indisponible',
@@ -186,6 +201,8 @@ class _AccueilPageState extends State<AccueilPage> {
         action: c.chargerMessages,
       );
     }
+    // Les ChoiceChip changent _mesMessages avec setState. À la reconstruction, ce filtre
+    // s’applique en mémoire.
     final messages = c.discussions(
       seulementLesMiens: _mesMessages && c.utilisateur != null,
     );
@@ -255,6 +272,8 @@ class _AccueilPageState extends State<AccueilPage> {
                     'Aucun message',
                     'Les nouvelles discussions apparaîtront ici.',
                   ),
+                // Une carte par discussion. Le compteur utilise les réponses du message et le
+                // clic transmet son identifiant.
                 for (final message in messages)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 14),

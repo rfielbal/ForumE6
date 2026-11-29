@@ -1,3 +1,6 @@
+// Affiche le compte connecté et donne accès à ses informations, à ses messages et à la
+// déconnexion.
+
 import 'package:flutter/material.dart';
 import '../forum_controller.dart';
 import '../widgets.dart';
@@ -15,6 +18,8 @@ class ProfilPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Ouvrir Profil lit le compte de la session en mémoire. Le visiteur voit une invitation à
+    // se connecter.
     final compte = controller.utilisateur;
     if (compte == null) {
       return EtatVide(
@@ -77,6 +82,8 @@ class ProfilPage extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 enabled: controller.peutEcrire,
                 onTap: () async {
+                  // « Mes informations » ouvre le formulaire prérempli et attend true avant
+                  // d’afficher la confirmation.
                   final enregistre = await Navigator.push<bool>(
                     context,
                     MaterialPageRoute(
@@ -98,6 +105,8 @@ class ProfilPage extends StatelessWidget {
                 leading: const Icon(Icons.forum_outlined),
                 title: const Text('Mes messages'),
                 trailing: const Icon(Icons.chevron_right),
+                // L’accueil fournit ce callback pour sélectionner le fil et activer le filtre
+                // de l’auteur.
                 onTap: ouvrirMesMessages,
               ),
             ],

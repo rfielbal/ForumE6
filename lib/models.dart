@@ -1,4 +1,6 @@
-// Les deux objets manipulés par les écrans. Pas de génération de code.
+// Définit les classes Utilisateur, Message et Session utilisées par le contrôleur et les
+// écrans.
+
 class Utilisateur {
   Utilisateur({
     required this.id,
@@ -17,11 +19,14 @@ class Utilisateur {
   bool suspendu;
 
   String get nomComplet => '$prenom $nom'.trim();
+  // L’avatar utilise la première lettre de chaque partie non vide du nom.
   String get initiales => [
     prenom,
     nom,
   ].where((s) => s.isNotEmpty).map((s) => s[0]).join().toUpperCase();
 
+  // Construit le compte à partir du JSON. Les champs admin et suspendu gardent ici leur valeur
+  // par défaut.
   factory Utilisateur.fromJson(Map<String, dynamic> json) => Utilisateur(
     id: json['@id']?.toString() ?? '',
     email: json['email']?.toString() ?? '',
@@ -45,8 +50,11 @@ class Message {
   String contenu;
   final Utilisateur auteur;
   final DateTime? date;
+  // Une discussion a un parent nul. Une réponse référence le message auquel elle se rattache.
   final String? parentId;
 
+  // Convertit une entrée JSON du fil en Message avec son auteur, sa date locale et son parent
+  // éventuel.
   factory Message.fromJson(Map<String, dynamic> json) {
     final parent = json['parent'];
     final user = json['user'];
@@ -62,7 +70,7 @@ class Message {
   }
 }
 
-// Le mot de passe n’est jamais conservé dans la session.
+// Associe le token utilisé pour les requêtes authentifiées au compte affiché dans le profil.
 class Session {
   const Session({required this.token, required this.utilisateur});
   final String token;

@@ -1,3 +1,6 @@
+// Fournit le formulaire d’inscription et de modification du profil, également utilisé pour les
+// comptes de démo.
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../forum_controller.dart';
@@ -32,6 +35,8 @@ class _ComptePageState extends State<ComptePage> {
   @override
   void initState() {
     super.initState();
+    // Le profil fournit le compte à modifier. À l’inscription, les mêmes champs commencent
+    // vides.
     _prenom = TextEditingController(text: widget.compte?.prenom);
     _nom = TextEditingController(text: widget.compte?.nom);
     _email = TextEditingController(text: widget.compte?.email);
@@ -46,6 +51,8 @@ class _ComptePageState extends State<ComptePage> {
     super.dispose();
   }
 
+  // Le bouton valide les champs, puis choisit entre inscription API, profil API et compte de
+  // démo.
   Future<void> _enregistrer() async {
     if (_envoi || !_form.currentState!.validate()) return;
     setState(() {
@@ -61,7 +68,7 @@ class _ComptePageState extends State<ComptePage> {
           _password.text,
         );
         _password.clear();
-        // L'inscription crée le compte. La connexion reste une étape séparée.
+        // La page de connexion récupère cette adresse comme résultat de Navigator.push<String>.
         if (mounted) Navigator.pop(context, _email.text.trim());
       } else if (!widget.controller.demonstration) {
         await widget.controller.modifierProfilApi(
@@ -159,6 +166,8 @@ class _ComptePageState extends State<ComptePage> {
                         ? 'Indiquez une adresse valide.'
                         : null,
                   ),
+                  // Le champ mot de passe apparaît uniquement lors de la création d’un compte
+                  // sur l’API.
                   if (_inscriptionApi) ...[
                     const SizedBox(height: 20),
                     TextFormField(
@@ -170,7 +179,8 @@ class _ComptePageState extends State<ComptePage> {
                       decoration: const InputDecoration(
                         labelText: 'Mot de passe',
                       ),
-                      // Règle imposée par l'API, reprise telle quelle dans le formulaire.
+                      // Au moins 12 caractères, dont une majuscule, une minuscule, un chiffre
+                      // et un caractère spécial.
                       validator: (v) =>
                           v == null ||
                               !RegExp(

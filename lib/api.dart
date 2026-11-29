@@ -1,3 +1,6 @@
+// Envoie les requêtes HTTP au serveur du forum, décode les réponses JSON et traite les erreurs
+// réseau.
+
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -11,7 +14,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-// Tous les appels HTTP sont ici. Les écrans ne connaissent pas les URL.
+// Traduit les actions du contrôleur en requêtes HTTP et les réponses JSON en objets Dart.
 class ApiService {
   ApiService({http.Client? client}) : _client = client ?? http.Client();
   final http.Client _client;
@@ -19,9 +22,11 @@ class ApiService {
 
   Future<List<Message>> lireMessages() async {
     final liste = await _lireCollection('/forum/api/messages');
+    // Chaque élément JSON devient un Message utilisable par les écrans.
     return liste.map(Message.fromJson).toList();
   }
 
+  // Le formulaire attend la confirmation HTTP 201 avant de revenir à la connexion.
   Future<void> inscrire(
     String prenom,
     String nom,
@@ -46,6 +51,7 @@ class ApiService {
     );
   }
 
+  // Envoie les identifiants, puis renvoie une Session contenant le token et le compte retrouvé.
   Future<Session> connecter(String email, String password) async {
     final adresse = email.trim();
     final json = await _lireReponse(
@@ -64,8 +70,8 @@ class ApiService {
       throw const ApiException('Le serveur n’a pas renvoyé de token.');
     }
 
-    // L’API n’a pas de route /me ni de filtre e-mail documenté.
-    // Le détail d’un utilisateur contient son e-mail, contrairement à la liste.
+    // Chaque GET de détail fournit un e-mail. La recherche s’arrête dès qu’il correspond à la
+    // saisie.
     final comptes = await _lireCollection('/forum/api/users', token: token);
     for (final compte in comptes) {
       final detail = await _get(compte['@id'] as String, token: token);
@@ -83,7 +89,7 @@ class ApiService {
     Session session,
   ) async {
     final compte = session.utilisateur;
-    // PATCH envoie uniquement les informations qui ont changé.
+    // Le formulaire est prérempli. Seuls les champs modifiés entrent dans le corps du PATCH.
     final changements = <String, String>{};
     if (prenom.trim() != compte.prenom) changements['prenom'] = prenom.trim();
     if (nom.trim() != compte.nom) changements['nom'] = nom.trim();
@@ -123,7 +129,7 @@ class ApiService {
       attendu: 201,
       publication: true,
     );
-    // Le POST renvoie l’auteur sous forme d’IRI. Nous connaissons déjà ce compte.
+    // Le POST renvoie l’adresse API de l’auteur. La session fournit son nom pour la carte.
     final message = Message.fromJson(json);
     return Message(
       id: message.id,
@@ -134,7 +140,8 @@ class ApiService {
     );
   }
 
-  // Une même boucle de pagination sert aux messages et aux utilisateurs.
+  // Suit le lien vers la page suivante et réunit les éléments de toutes les pages dans une
+  // seule liste.
   Future<List<Map<String, dynamic>>> _lireCollection(
     String chemin, {
     String? token,
@@ -143,6 +150,7 @@ class ApiService {
     final pagesLues = <String>{};
     String? page = chemin;
     while (page != null) {
+      // Ajouter une page déjà visitée renvoie false et signale une boucle de pagination.
       if (!pagesLues.add(page)) {
         throw const ApiException('La pagination du serveur est invalide.');
       }
@@ -160,7 +168,7 @@ class ApiService {
 
   Future<Map<String, dynamic>> _get(String chemin, {String? token}) {
     final url = origine.resolve(chemin);
-    // Conserve la vérification déjà présente pour les liens de pagination.
+    // Un lien de pagination doit rester sur le serveur du forum avant tout envoi du token.
     if (url.origin != origine.origin) {
       throw const ApiException('Le lien du serveur est invalide.');
     }
@@ -175,7 +183,7 @@ class ApiService {
     );
   }
 
-  // Un seul endroit pour traduire les erreurs HTTP et réseau pour les écrans.
+  // Attend au plus 20 secondes par requête. Renvoie le JSON décodé ou lève une ApiException.
   Future<Map<String, dynamic>> _lireReponse(
     Future<http.Response> requete, {
     int attendu = 200,
@@ -217,6 +225,8 @@ class ApiService {
       }
       return json;
     } on TimeoutException {
+      // Un POST peut avoir abouti malgré le délai dépassé. Le fil permet de vérifier la
+      // publication.
       throw ApiException(
         publication
             ? 'Réponse trop longue. Vérifiez le fil avant de republier : le message a peut-être été reçu.'

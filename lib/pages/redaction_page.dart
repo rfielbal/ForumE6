@@ -1,3 +1,5 @@
+// Permet de publier une discussion et, en démo, de répondre ou de modifier un message.
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../forum_controller.dart';
@@ -65,6 +67,8 @@ class _RedactionPageState extends State<RedactionPage> {
     });
   }
 
+  // En mode API, le bouton publie une nouvelle discussion. En démo, il peut aussi modifier un
+  // message ou répondre à un parent.
   Future<void> _enregistrer() async {
     if (_envoi || !_form.currentState!.validate()) return;
     setState(() => _envoi = true);
@@ -84,6 +88,7 @@ class _RedactionPageState extends State<RedactionPage> {
       if (!mounted) return;
       setState(() => _sortieAutorisee = true);
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Ce true est le résultat de la route, attendu par la page qui a ouvert le formulaire.
         if (mounted) Navigator.pop(context, true);
       });
     } on ApiException catch (e) {
@@ -131,6 +136,8 @@ class _RedactionPageState extends State<RedactionPage> {
                     ),
                     const SizedBox(height: 22),
                   ],
+                  // Une discussion a un champ titre. Pour une réponse, la discussion parente
+                  // donne le contexte.
                   if (!_reponse) ...[
                     TextFormField(
                       controller: _titre,

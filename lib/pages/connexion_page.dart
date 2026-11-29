@@ -1,3 +1,6 @@
+// Gère la connexion au forum par e-mail et mot de passe, ou la sélection d’un compte fictif en
+// démo.
+
 import 'package:flutter/material.dart';
 import '../api.dart';
 import '../forum_controller.dart';
@@ -41,6 +44,7 @@ class ConnexionPage extends StatelessWidget {
                     : 'Membre',
               ),
               trailing: const Icon(Icons.chevron_right),
+              // En démo, toucher un nom sélectionne directement le compte correspondant.
               onTap: () {
                 controller.connecter(compte);
                 Navigator.pop(context, true);
@@ -70,7 +74,7 @@ class ConnexionPage extends StatelessWidget {
   );
 }
 
-// Réutilisé avant de publier ou de répondre : le parcours reprend ensuite.
+// Renvoie true si le compte actif peut écrire, après connexion si nécessaire.
 Future<bool> demanderConnexion(
   BuildContext context,
   ForumController controller,
@@ -94,7 +98,7 @@ Future<bool> demanderConnexion(
   return true;
 }
 
-// Le formulaire réel réutilise le même contrôleur et la même navigation.
+// Le formulaire conserve son état local pendant la requête (saisie, attente, erreur).
 class _ConnexionApi extends StatefulWidget {
   const _ConnexionApi({required this.controller});
   final ForumController controller;
@@ -116,6 +120,7 @@ class _ConnexionApiState extends State<_ConnexionApi> {
     super.dispose();
   }
 
+  // L’inscription renvoie l’e-mail à cette page pour préremplir le formulaire de connexion.
   Future<void> _inscrire() async {
     final email = await Navigator.push<String>(
       context,
@@ -131,6 +136,8 @@ class _ConnexionApiState extends State<_ConnexionApi> {
     informer(context, 'Compte créé. Vous pouvez maintenant vous connecter.');
   }
 
+  // Le bouton et la touche de validation du clavier appellent cette méthode.
+  // Le formulaire valide les champs, attend la session puis se ferme en cas de succès.
   Future<void> _connecter() async {
     if (_chargement || !_form.currentState!.validate()) return;
     setState(() {
@@ -142,6 +149,8 @@ class _ConnexionApiState extends State<_ConnexionApi> {
       _password.clear();
       if (mounted) Navigator.pop(context, true);
     } on ApiException catch (e) {
+      // Après l’attente réseau, mounted vérifie que la page existe encore avant d’afficher
+      // l’erreur.
       if (mounted) setState(() => _erreur = e.message);
     } finally {
       if (mounted) setState(() => _chargement = false);

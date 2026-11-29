@@ -1,10 +1,13 @@
+// Gère les messages et les sessions en mémoire, applique les règles de la démo et prévient les
+// écrans des changements.
+
 import 'package:flutter/foundation.dart';
 import 'api.dart';
 import 'donnees_demo.dart';
 import 'models.dart';
 
-// L'état partagé de l'application, avec ChangeNotifier (fourni par Flutter).
-// notifyListeners() demande aux ListenableBuilder de mettre l'écran à jour.
+// Les pages partagent ce contrôleur. Une notification leur permet de relire les messages et la
+// session.
 class ForumController extends ChangeNotifier {
   ForumController({ApiService? api}) : _api = api ?? ApiService() {
     utilisateurs = creerUtilisateursDemo();
@@ -16,7 +19,7 @@ class ForumController extends ChangeNotifier {
   late final List<Message> _messagesDemo;
   late final List<Utilisateur> utilisateurs;
   Utilisateur? _sessionDemo;
-  // En mémoire uniquement, pas de stockage sur le téléphone.
+  // La session API (compte et token) est perdue à l’arrêt de l’application.
   Session? _sessionApi;
   bool demonstration = false;
   bool chargement = false;
@@ -24,6 +27,7 @@ class ForumController extends ChangeNotifier {
   bool _ferme = false;
   int _numero = 100;
 
+  // Le mode détermine le compte affiché. Une valeur nulle correspond à un visiteur.
   Utilisateur? get utilisateur =>
       demonstration ? _sessionDemo : _sessionApi?.utilisateur;
   bool get estAdmin => demonstration && utilisateur?.admin == true;
@@ -31,6 +35,8 @@ class ForumController extends ChangeNotifier {
   List<Message> get messages =>
       List.unmodifiable(demonstration ? _messagesDemo : _messagesApi);
 
+  // Renvoie les discussions principales, de la plus récente à la plus ancienne.
+  // Le filtre « Mes messages » compare l’identifiant de l’auteur à celui du compte connecté.
   List<Message> discussions({bool seulementLesMiens = false}) {
     final liste = messages
         .where(
@@ -45,18 +51,22 @@ class ForumController extends ChangeNotifier {
     return liste;
   }
 
+  // Renvoie les réponses directes du message, dans l’ordre chronologique, depuis la liste en
+  // mémoire.
   List<Message> reponses(Message parent) =>
       messages.where((m) => m.parentId == parent.id).toList()..sort(
         (a, b) =>
             (a.date ?? DateTime(1970)).compareTo(b.date ?? DateTime(1970)),
       );
 
+  // L’accueil utilise chargement pour la roue et erreur pour le bouton « Réessayer ».
   Future<void> chargerMessages() async {
     if (chargement) return;
     chargement = true;
     erreur = null;
     notifyListeners();
     try {
+      // La nouvelle liste remplace l’ancienne une fois toutes les pages reçues.
       _messagesApi = await _api.lireMessages();
     } on ApiException catch (e) {
       erreur = e.message;
@@ -88,6 +98,8 @@ class ForumController extends ChangeNotifier {
     String password,
   ) => _api.inscrire(prenom, nom, email, password);
 
+  // Le service renvoie une Session. Le contrôleur la conserve et signale le changement aux
+  // écrans.
   Future<void> connecterApi(String email, String password) async {
     final session = await _api.connecter(email, password);
     if (_ferme) return;
@@ -131,7 +143,7 @@ class ForumController extends ChangeNotifier {
     try {
       final message = await _api.publier(titre, contenu, session);
       if (_ferme) return;
-      // Ajout seulement après la confirmation HTTP 201.
+      // Le fil affiche le message renvoyé par le POST réussi, sans relire toute la collection.
       _messagesApi.add(message);
       erreur = null;
       notifyListeners();
@@ -144,12 +156,15 @@ class ForumController extends ChangeNotifier {
     }
   }
 
+  // Efface les deux sessions en mémoire. Les discussions chargées restent consultables.
   void deconnecter() {
     _sessionApi = null;
     _sessionDemo = null;
     notifyListeners();
   }
 
+  // En démo, l’auteur peut modifier son message. L’administrateur peut aussi supprimer ceux des
+  // autres.
   bool peutModifier(Message message) =>
       peutEcrire &&
       _messagesDemo.contains(message) &&
@@ -159,6 +174,7 @@ class ForumController extends ChangeNotifier {
       _messagesDemo.contains(message) &&
       (estAdmin || message.auteur.id == utilisateur!.id);
 
+  // Crée un message de démo en mémoire et le renvoie. Le paramètre parent en fait une réponse.
   Message publier(String titre, String contenu, {Message? parent}) {
     _verifierEcriture();
     if (titre.trim().isEmpty || contenu.trim().isEmpty) {
@@ -194,7 +210,7 @@ class ForumController extends ChangeNotifier {
 
   void supprimer(Message message) {
     if (!peutSupprimer(message)) throw StateError('Suppression non autorisée.');
-    // Choix local explicite : supprimer aussi les réponses du message supprimé.
+    // Chaque passage ajoute les descendants des messages déjà sélectionnés.
     final ids = <String>{message.id};
     bool ajout;
     do {
@@ -207,6 +223,7 @@ class ForumController extends ChangeNotifier {
     notifyListeners();
   }
 
+  // Crée ou modifie un compte de démo. Une inscription sélectionne aussitôt ce compte.
   Utilisateur enregistrerCompte(
     String prenom,
     String nom,
@@ -256,7 +273,7 @@ class ForumController extends ChangeNotifier {
   void supprimerCompte(Utilisateur compte) {
     _verifierAdministration(compte);
     utilisateurs.remove(compte);
-    // Les textes restent lisibles mais le compte supprimé est anonymisé.
+    // Les cartes gardent ce même objet comme auteur et afficheront « Compte supprimé ».
     compte.prenom = 'Compte';
     compte.nom = 'supprimé';
     compte.email = '';

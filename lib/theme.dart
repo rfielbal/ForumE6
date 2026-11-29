@@ -1,11 +1,15 @@
+// Définit les couleurs, la typographie et le style des composants dans toute l’application.
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-// Pour changer la direction graphique, commence par ces trois couleurs.
+// Palette commune aux écrans du forum.
 const graphite = Color(0xFF191A1C);
 const fond = Color(0xFFECEDEF);
 const vermillon = Color(0xFFCB3E2D);
 
+// MaterialApp applique ce thème aux écrans, notamment aux cartes du fil, aux champs et au
+// bouton « + Message ».
 ThemeData creerTheme() => ThemeData(
   useMaterial3: true,
   scaffoldBackgroundColor: fond,

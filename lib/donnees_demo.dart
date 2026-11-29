@@ -1,6 +1,9 @@
+// Crée les comptes, les discussions et les réponses qui servent de point de départ à la démo
+// locale.
+
 import 'models.dart';
 
-// Données fictives. Modifie ces exemples pour personnaliser la démonstration.
+// À sa création, le contrôleur initialise les comptes fictifs en mémoire.
 List<Utilisateur> creerUtilisateursDemo() => [
   Utilisateur(
     id: 'demo-camille',
@@ -30,6 +33,8 @@ List<Utilisateur> creerUtilisateursDemo() => [
   ),
 ];
 
+// Les auteurs sont les objets de la liste de comptes. Renommer un compte change ainsi le nom lu
+// par ses cartes.
 List<Message> creerMessagesDemo(List<Utilisateur> utilisateurs) {
   final maintenant = DateTime.now();
   return [

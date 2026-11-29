@@ -1,7 +1,12 @@
+// Regroupe les composants communs aux pages, dont les cartes de message, les avatars et les
+// dialogues.
+
 import 'package:flutter/material.dart';
 import 'models.dart';
 import 'theme.dart';
 
+// Le cercle est un CircleAvatar de Flutter. Son texte vient des initiales de l’utilisateur
+// reçu.
 class Avatar extends StatelessWidget {
   const Avatar(this.utilisateur, {super.key});
   final Utilisateur utilisateur;
@@ -22,6 +27,8 @@ String dateLisible(DateTime? date) {
   return '${deux(date.day)}/${deux(date.month)}/${date.year} · ${deux(date.hour)}:${deux(date.minute)}';
 }
 
+// Le fil utilise cette carte comme aperçu cliquable.
+// Dans la discussion, complet vaut true pour afficher tout le texte.
 class CarteMessage extends StatelessWidget {
   const CarteMessage({
     super.key,
@@ -39,6 +46,7 @@ class CarteMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Card(
+    // InkWell reçoit le clic. Le callback onTap fourni par l’accueil ouvre la discussion.
     child: InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -49,6 +57,7 @@ class CarteMessage extends StatelessWidget {
           children: [
             Row(
               children: [
+                // Row aligne l’avatar et le bloc de texte. Column empile le nom et la date.
                 Avatar(message.auteur),
                 const SizedBox(width: 10),
                 Expanded(
@@ -80,6 +89,8 @@ class CarteMessage extends StatelessWidget {
                   ),
               ],
             ),
+            // Le titre apparaît pour une discussion principale. Le fil limite l’aperçu à trois
+            // lignes.
             if (message.parentId == null) ...[
               const SizedBox(height: 18),
               Text(
@@ -118,6 +129,8 @@ class CarteMessage extends StatelessWidget {
   );
 }
 
+// Carte commune aux listes vides, aux erreurs et au profil visiteur. Une action fournie ajoute
+// le bouton.
 class EtatVide extends StatelessWidget {
   const EtatVide(
     this.titre,
@@ -159,6 +172,7 @@ class EtatVide extends StatelessWidget {
   );
 }
 
+// Bandeau affiché sur les écrans qui manipulent les comptes et messages fictifs.
 class BandeauDemo extends StatelessWidget {
   const BandeauDemo({super.key});
   @override
@@ -177,10 +191,12 @@ class BandeauDemo extends StatelessWidget {
   );
 }
 
+// Affiche le texte dans un SnackBar temporaire au bas de l’écran.
 void informer(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
 }
 
+// Le dialogue renvoie true après confirmation et false après annulation ou fermeture.
 Future<bool> confirmer(
   BuildContext context,
   String titre,

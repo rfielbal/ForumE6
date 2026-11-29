@@ -1,3 +1,6 @@
+// Affiche un message en entier et ses réponses, avec les actions disponibles selon le mode et
+// le compte.
+
 import 'package:flutter/material.dart';
 import '../forum_controller.dart';
 import '../models.dart';
@@ -28,6 +31,8 @@ class DiscussionPage extends StatelessWidget {
     Message message,
     bool principal,
   ) async {
+    // Après confirmation, la suppression du message principal ferme la page. Celle d’une
+    // réponse actualise la liste.
     final accord = await confirmer(
       context,
       'Supprimer ce message ?',
@@ -48,6 +53,7 @@ class DiscussionPage extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: controller,
     builder: (context, _) {
+      // L’accueil transmet l’identifiant. Le détail se lit dans la liste déjà chargée.
       final trouves = controller.messages.where((m) => m.id == messageId);
       if (trouves.isEmpty) {
         return Scaffold(
@@ -61,6 +67,7 @@ class DiscussionPage extends StatelessWidget {
         );
       }
       final message = trouves.first;
+      // Le compteur et les cartes de réponse utilisent la même liste de réponses directes.
       final reponses = controller.reponses(message);
       return Scaffold(
         appBar: AppBar(
@@ -148,7 +155,8 @@ class DiscussionPage extends StatelessWidget {
             child: FilledButton(
               onPressed: () async {
                 if (!controller.demonstration) {
-                  // Un message réel n'est jamais copié dans les données de test.
+                  // « Tester les réponses en démo » revient au fil fictif pour y choisir une
+                  // discussion.
                   Navigator.pop(context);
                   controller.choisirMode(true);
                   return;
