@@ -1,5 +1,15 @@
 # Forum — Flutter
 
+Projet en équipe · BTS SIO SLAM · Situation 2
+
+La branche `gestion-utilisateurs` couvre l’inscription, la connexion, le profil personnel et la déconnexion. Le POST de connexion renvoie un jeton et `data.id`. L’application utilise cet identifiant pour charger le profil en un seul GET.
+
+[Documentation technique et MCD](docs/Forum.md) · [API Symfony](https://github.com/rfielbal/ForumAPIE6/tree/gestion-utilisateurs) · [API hébergée](https://4719.s3.nuage-peda.fr/forum/api)
+
+Les identifiants du compte de présentation sont fournis dans la fiche de situation remise au jury.
+
+## Fonctions du projet
+
 Les points **1 à 4, 7 et 8** du cahier des charges sont reliés à l’API :
 
 1. Lire les messages : `GET /forum/api/messages`, avec pagination.
@@ -61,32 +71,24 @@ Exemple : **publier un message**.
 4. Après HTTP 201, le contrôleur ajoute le message renvoyé et appelle `notifyListeners()`.
 5. L’accueil se met à jour grâce à `ListenableBuilder`.
 
-L’API actuelle renvoie uniquement un token à la connexion. Elle n’a ni route `/me`
-ni filtre e-mail documenté. `ApiService.connecter` lit donc la liste des comptes,
-puis leurs détails jusqu’à retrouver l’e-mail connecté. Cela peut rendre la
-connexion plus lente si le nombre d’utilisateurs augmente. Une route `/me`
-côté API simplifierait cela, mais aucune modification du serveur n’est incluse.
+## Lancer la branche de présentation
 
-Le code conserve `setState`, `ChangeNotifier` et la dépendance `http` déjà présente.
-Aucune nouvelle dépendance, aucun stockage persistant ni architecture supplémentaire.
-
-## Lancer
-
-Ouvrir ce dossier dans l’éditeur, sélectionner un simulateur iPhone et lancer
-`lib/main.dart`, ou utiliser le terminal :
+Avec Flutter installé et un appareil ou un simulateur démarré, exécuter les commandes suivantes.
 
 ```sh
-cd /Users/raphael/Flutter/BTS2/forum_flutter
+git clone --branch gestion-utilisateurs https://github.com/rfielbal/ForumE6.git
+cd ForumE6
 flutter pub get
 flutter devices
 flutter run
 ```
 
-Si `flutter` n’est pas reconnu, utiliser
-`/Users/raphael/dart-sdk/flutter/flutter/bin/flutter` à sa place.
-Le terminal propose `r` pour recharger les changements et `R` pour redémarrer.
+## Vérifier la gestion des comptes
 
-L’ancien état du code est conservé dans E6 :
-`Forum - Maquette/Archives/Avant connexion API`.
+```sh
+flutter analyze
+flutter test test/gestion_utilisateurs_test.dart
+flutter test
+```
 
-Contrat consulté : https://4719.s3.nuage-peda.fr/forum/api
+Les huit tests unitaires de gestion des comptes simulent les réponses HTTP avec `MockClient`. Ils font partie de la suite complète.

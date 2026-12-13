@@ -70,16 +70,16 @@ class ApiService {
       throw const ApiException('Le serveur n’a pas renvoyé de token.');
     }
 
-    // Chaque GET de détail fournit un e-mail. La recherche s’arrête dès qu’il correspond à la
-    // saisie.
-    final comptes = await _lireCollection('/forum/api/users', token: token);
-    for (final compte in comptes) {
-      final detail = await _get(compte['@id'] as String, token: token);
-      if (detail['email']?.toString().toLowerCase() == adresse.toLowerCase()) {
-        return Session(token: token, utilisateur: Utilisateur.fromJson(detail));
-      }
+    // Symfony fournit l’identifiant du membre avec le jeton. Un seul GET suffit pour son profil.
+    final donnees = json['data'];
+    final id = donnees is Map ? donnees['id'] : null;
+    if (id is! int) {
+      throw const ApiException(
+        'Le serveur n’a pas renvoyé l’identifiant du compte.',
+      );
     }
-    throw const ApiException('Impossible de retrouver le compte connecté.');
+    final profil = await _get('/forum/api/users/$id', token: token);
+    return Session(token: token, utilisateur: Utilisateur.fromJson(profil));
   }
 
   Future<Utilisateur> modifierProfil(
@@ -142,10 +142,7 @@ class ApiService {
 
   // Suit le lien vers la page suivante et réunit les éléments de toutes les pages dans une
   // seule liste.
-  Future<List<Map<String, dynamic>>> _lireCollection(
-    String chemin, {
-    String? token,
-  }) async {
+  Future<List<Map<String, dynamic>>> _lireCollection(String chemin) async {
     final elements = <Map<String, dynamic>>[];
     final pagesLues = <String>{};
     String? page = chemin;
@@ -154,7 +151,7 @@ class ApiService {
       if (!pagesLues.add(page)) {
         throw const ApiException('La pagination du serveur est invalide.');
       }
-      final json = await _get(page, token: token);
+      final json = await _get(page);
       final liste = json['member'] ?? json['hydra:member'];
       if (liste is! List) {
         throw const ApiException('Le serveur n’a pas renvoyé de liste.');
@@ -168,7 +165,7 @@ class ApiService {
 
   Future<Map<String, dynamic>> _get(String chemin, {String? token}) {
     final url = origine.resolve(chemin);
-    // Un lien de pagination doit rester sur le serveur du forum avant tout envoi du token.
+    // Les liens de pagination doivent rester sur le serveur du forum.
     if (url.origin != origine.origin) {
       throw const ApiException('Le lien du serveur est invalide.');
     }

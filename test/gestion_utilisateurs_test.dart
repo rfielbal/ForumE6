@@ -61,11 +61,26 @@ void main() {
     },
   );
 
+  test('Sans identifiant de compte, la connexion reste incomplète', () async {
+    final client = MockClient((requete) async {
+      expect(requete.method, 'POST');
+      return http.Response('{"token":"jeton-test"}', 200);
+    });
+    final forum = ForumController(api: ApiService(client: client));
+    addTearDown(forum.dispose);
+
+    await expectLater(
+      forum.connecterApi(email, motDePasse),
+      throwsA(isA<ApiException>()),
+    );
+    expect(forum.utilisateur, isNull);
+    expect(forum.peutEcrire, isFalse);
+  });
+
   group('Compte connecté', () {
     late ForumController forum;
     late List<http.Request> appels;
 
-    // Le premier compte a une autre adresse. Le contrôleur doit retrouver Maya.
     setUp(() {
       appels = [];
       final client = MockClient((requete) async {
@@ -77,7 +92,7 @@ void main() {
             'email': email,
             'password': motDePasse,
           });
-          return http.Response('{"token":"jeton-test"}', 200);
+          return http.Response('{"token":"jeton-test","data":{"id":2}}', 200);
         }
 
         expect(requete.headers['Authorization'], 'Bearer jeton-test');
@@ -87,20 +102,6 @@ void main() {
           return http.Response(jsonEncode({...compte, ...changements}), 200);
         }
         expect(requete.method, 'GET');
-        if (chemin == '/forum/api/users') {
-          return http.Response(
-            jsonEncode({
-              'member': [
-                {'@id': '/forum/api/users/1'},
-                {'@id': compte['@id']},
-              ],
-            }),
-            200,
-          );
-        }
-        if (chemin == '/forum/api/users/1') {
-          return http.Response('{"email":"noah@example.test"}', 200);
-        }
         expect(chemin, compte['@id']);
         return http.Response(jsonEncode(compte), 200);
       });
@@ -108,13 +109,20 @@ void main() {
       addTearDown(forum.dispose);
     });
 
-    test('La connexion retrouve le bon compte grâce à son e-mail', () async {
-      await forum.connecterApi(email, motDePasse);
+    test(
+      'La connexion charge directement le profil indiqué par data.id',
+      () async {
+        await forum.connecterApi(email, motDePasse);
 
-      expect(forum.utilisateur?.id, compte['@id']);
-      expect(forum.utilisateur?.nomComplet, 'Maya Laurent');
-      expect(forum.peutEcrire, isTrue);
-    });
+        expect(appels.map((r) => r.url.path), [
+          '/forum/api/authentication_token',
+          '/forum/api/users/2',
+        ]);
+        expect(forum.utilisateur?.id, compte['@id']);
+        expect(forum.utilisateur?.nomComplet, 'Maya Laurent');
+        expect(forum.peutEcrire, isTrue);
+      },
+    );
 
     test('Un profil inchangé ne déclenche aucune requête', () async {
       await forum.connecterApi(email, motDePasse);
