@@ -2,7 +2,7 @@
 
 **BTS SIO · Option SLAM · Épreuve E6 · Situation 2**
 
-**Projet en équipe · Gestion des comptes utilisateurs · 14 décembre 2026**
+**Projet en binôme · Gestion des comptes utilisateurs · 14 décembre 2026**
 
 Forum est une application mobile qui permet de lire des discussions et de publier des messages. Ma contribution couvre l’inscription, la connexion, la consultation et la modification de son propre profil, puis la déconnexion. Elle correspond aux points **2, 3, 7 et 8** du cahier des charges.
 
@@ -30,31 +30,26 @@ Les évolutions présentées se trouvent sur la branche `gestion-utilisateurs` d
 
 ## 1. Périmètre fonctionnel
 
-Deux modes sont disponibles dans l’application.
-
-- **Messages API** utilise les données du vrai serveur.
-- **Démo locale** permet d’essayer les fonctions restantes avec des comptes et messages fictifs. Ces essais disparaissent au redémarrage.
-
-> **Lecture des statuts :** « API » indique un appel au serveur implémenté dans le code. « Local » désigne une opération effectuée dans l’application. « Démonstration » désigne une fonction utilisant des données fictives. Les validations réalisées et leurs limites sont détaillées en section 9.
+L’application charge les discussions depuis l’API au démarrage. Le visiteur peut ouvrir une discussion et lire ses réponses. La connexion donne accès à la publication, au filtre **Mes messages** et au profil personnel. Les points **2, 3, 7 et 8** constituent ma contribution.
 
 | Point du cahier des charges | Fonction | État actuel |
 | --- | --- | --- |
 | 1 | Lire les messages | **API** — Messages et réponses affichés, pagination prise en charge. |
 | 2 | Se connecter | **API** — Relié au serveur avec e-mail et mot de passe. |
-| 3 | Se déconnecter | **Local** — Efface la session et le token en mémoire. |
+| 3 | Se déconnecter | Le contrôleur efface le compte et le jeton en mémoire, sans appel HTTP. |
 | 4 | Poster un message | **API** — Relié au serveur. Le message apparaît après confirmation du serveur. |
-| 5 | Supprimer un message | **Démonstration** — Fonction locale uniquement. |
-| 6 | Modifier un message | **Démonstration** — Fonction locale uniquement. |
+| 5 | Supprimer un message | **Non intégré dans Flutter.** |
+| 6 | Modifier un message | **Non intégré dans Flutter.** |
 | 7 | Voir et modifier son profil | **API** — Relié au serveur pour le prénom, le nom et l’e-mail. |
 | 8 | S’inscrire | **API** — Relié au serveur avec prénom, nom, e-mail et mot de passe. |
-| 9 | Administrer la liste des utilisateurs | **Démonstration** — Écran de gestion local uniquement. |
-| 10 | Suspendre un utilisateur | **Démonstration** — Fonction locale uniquement. |
-| 11 | Ajouter, modifier et supprimer des utilisateurs | **Démonstration** — Administration locale uniquement. |
-| — | Répondre à un message | **Démonstration** — Publication locale uniquement. |
+| 9 | Administrer la liste des utilisateurs | **Non intégré dans Flutter.** |
+| 10 | Suspendre un utilisateur | **Non intégré dans Flutter.** |
+| 11 | Ajouter, modifier et supprimer des utilisateurs | **Non intégré dans Flutter.** |
+| — | Répondre à un message | **Non intégré dans Flutter.** |
 | — | Ajouter des réactions | **Non réalisé.** |
 | — | Conserver les données hors connexion | **Non réalisé** — Aucun stockage persistant des messages ou de la session. |
 
-L’inscription réelle crée un compte, puis ramène à la connexion avec l’e-mail prérempli. Elle ne connecte pas automatiquement l’utilisateur.
+L’inscription crée un compte, puis ramène à la connexion avec l’e-mail prérempli. Elle ne connecte pas automatiquement l’utilisateur.
 
 La modification du profil est accessible depuis **Profil → Mes informations**. Elle envoie uniquement les champs modifiés avec `PATCH /forum/api/users/{id}`. Après confirmation du serveur, les informations sont mises à jour. Si l’e-mail change, l’application demande une reconnexion avec la nouvelle adresse.
 
@@ -64,13 +59,13 @@ Le fonctionnement actuel est le suivant :
 
 1. Le formulaire envoie l’e-mail et le mot de passe à l’API.
 2. Le service attend une réponse HTTP `200`, un jeton JWT non vide et l’identifiant numérique `data.id`.
-3. Elle charge directement le profil par `GET /forum/api/users/{id}`, puis conserve le jeton et l’utilisateur dans une `Session`.
+3. Il charge directement le profil par `GET /forum/api/users/{id}`, puis conserve le jeton et l’utilisateur dans une `Session`.
 4. L’accueil utilise des conditions simples : `utilisateur == null` pour un visiteur, `utilisateur != null` pour un utilisateur connecté.
 5. Le token est envoyé avec les requêtes authentifiées dans l’en-tête `Authorization: Bearer …`.
 
-Le token reste **uniquement en mémoire**. Le mot de passe n’est pas enregistré. Une fermeture complète de l’application nécessite une nouvelle connexion. Lors de la déconnexion, l’application oublie le token. Elle ne le révoque pas sur le serveur. Un refus `401` pendant la publication ou la modification du profil efface la session réelle.
+Le token reste **uniquement en mémoire**. Le mot de passe n’est pas enregistré. Une fermeture complète de l’application nécessite une nouvelle connexion. Lors de la déconnexion, l’application oublie le token. Elle ne le révoque pas sur le serveur. Un refus `401` pendant la publication ou la modification du profil efface la session.
 
-Symfony renvoie aussi `data.roles`. Le client mobile utilise `data.id` pour charger le compte. Le contrôle `estAdmin` reste limité à la démonstration locale.
+Symfony renvoie aussi `data.roles`. Flutter utilise `data.id` pour charger le profil personnel. Le rôle ne change pas la navigation dans cette version de l’application.
 
 Les conditions d’affichage restent dans les pages, et les règles communes dans le contrôleur. Il n’est pas nécessaire de répéter la vérification du token sur chaque écran. Les autorisations effectives doivent également être contrôlées par l’API.
 
@@ -86,10 +81,9 @@ Tous les fichiers ci-dessous se trouvent dans le dossier du projet Flutter.
 | `lib/api.dart` | Requêtes HTTP, lecture du JSON et erreurs réseau. |
 | `lib/models.dart` | Objets `Message`, `Utilisateur` et `Session`. |
 | `lib/forum_controller.dart` | Session, messages, règles et mise à jour des écrans. |
-| `lib/pages/` | Écrans : accueil, connexion, compte, rédaction, discussion, profil et gestion. |
+| `lib/pages/` | Écrans : accueil, connexion, compte, rédaction, discussion et profil. |
 | `lib/widgets.dart` | Éléments réutilisés : cartes, avatars, messages et confirmations. |
 | `lib/theme.dart` | Couleurs et styles de l’application. |
-| `lib/donnees_demo.dart` | Comptes et messages fictifs. |
 
 ### Ressource utilisateur dans Symfony
 
@@ -144,7 +138,7 @@ Les noms commençant par `_` désignent des éléments privés à leur biblioth�
 
 ![MCD de Forum. La gestion des comptes apparaît en rouge, les messages et leurs associations en noir.](MCDForum.png)
 
-**Mon périmètre en rouge** correspond à l’entité `Utilisateur` (`User` dans Symfony). L’e-mail est unique. L’attribut `motDePasse` désigne le mot de passe haché. Les rôles appartiennent au compte. La suspension de la démo ne correspond à aucun champ de cette base.
+**Mon périmètre en rouge** correspond à l’entité `Utilisateur` (`User` dans Symfony). L’e-mail est unique. L’attribut `motDePasse` désigne le mot de passe haché. Les rôles appartiennent au compte.
 
 Un utilisateur peut écrire de zéro à plusieurs messages. Chaque message a exactement un auteur. Un sujet n’a pas de parent et une réponse en a un seul. Chaque message peut recevoir plusieurs réponses. La session et son jeton existent en mémoire dans Flutter.
 
@@ -154,9 +148,9 @@ Les trois classes se trouvent dans `lib/models.dart`.
 
 | Classe | Principaux attributs | Utilisation |
 | --- | --- | --- |
-| `Utilisateur` | `id`, `prenom`, `nom`, `email`, `admin`, `suspendu` | Auteur d’un message ou compte connecté. `admin` et `suspendu` servent actuellement aux comptes de démo. Ils ne sont pas récupérés depuis l’API. |
+| `Utilisateur` | `id`, `prenom`, `nom`, `email` | Auteur d’un message ou titulaire du compte connecté. |
 | `Message` | `id`, `titre`, `contenu`, `auteur`, `date`, `parentId` | Discussion ou réponse. `auteur` contient un `Utilisateur`. |
-| `Session` | `token`, `utilisateur` | Associe le token au compte réel connecté, uniquement en mémoire. |
+| `Session` | `token`, `utilisateur` | Associe le token au compte connecté, uniquement en mémoire. |
 
 Dans Flutter, `parentId == null` identifie un sujet. `discussions()` sélectionne les messages principaux, tandis que `reponses(parent)` sélectionne les réponses directes.
 
@@ -212,11 +206,11 @@ Depuis **Se connecter → Créer un compte**, `ComptePage` transmet les quatre c
 
 ### Connexion puis affichage de l’accueil
 
-1. `_ConnexionApiState._connecter()` valide les champs et désactive le bouton pendant l’appel.
+1. `_ConnexionPageState._connecter()` valide les champs et désactive le bouton pendant l’appel.
 2. `ForumController.connecterApi()` appelle `ApiService.connecter()`.
 3. Le service envoie les identifiants, attend HTTP `200`, puis vérifie que le token n’est pas vide.
 4. Il extrait `data.id`, charge le profil avec le jeton et renvoie une `Session`. Sans identifiant, la connexion s’arrête avec un message d’erreur.
-5. Le contrôleur affecte `_sessionApi` et appelle `notifyListeners()`.
+5. Le contrôleur affecte `_session` et appelle `notifyListeners()`.
 6. Le formulaire se ferme. L’accueil et le profil utilisent le compte connecté.
 
 Un token non vide n’est pas une preuve de validité permanente : le serveur peut ensuite le refuser. Le client ne décode pas actuellement les rôles ni la date d’expiration du JWT.
@@ -224,22 +218,22 @@ Un token non vide n’est pas une preuve de validité permanente : le serveur pe
 ### Publication d’un message
 
 1. Le bouton **+ Message** appelle `demanderConnexion()` si nécessaire, puis ouvre `RedactionPage`.
-2. `_enregistrer()` valide le titre et le contenu, puis appelle `publierSurApi()` en mode réel.
+2. `_enregistrer()` valide le titre et le contenu, puis appelle `publierSurApi()`.
 3. Le contrôleur fournit la session à `ApiService.publier()`.
 4. Le service transmet le titre, le contenu, la date UTC et l’IRI de l’auteur, avec le token.
-5. Après HTTP `201`, le contrôleur ajoute le message renvoyé à `_messagesApi` et actualise les écrans.
+5. Après HTTP `201`, le contrôleur ajoute le message renvoyé à `_messages` et actualise les écrans.
 
 Le message est ajouté au fil uniquement après confirmation du serveur. Le bouton reste désactivé pendant l’envoi et le texte saisi est conservé si l’appel échoue.
 
 ### Modification du profil
 
 1. **Profil → Mes informations** ouvre `ComptePage` avec les champs préremplis.
-2. Le formulaire appelle `modifierProfilApi()`, qui utilise uniquement la session réelle courante.
+2. Le formulaire appelle `modifierProfilApi()`, qui utilise uniquement la session courante.
 3. `ApiService.modifierProfil()` compare les valeurs et envoie les changements par `PATCH`.
 4. Après HTTP `200`, les informations renvoyées remplacent celles de la session.
 5. Si l’e-mail a changé, le contrôleur efface la session et l’interface demande de se reconnecter avec la nouvelle adresse.
 
-Ce parcours réutilise le formulaire d’inscription et de comptes de démo. Le champ mot de passe est affiché uniquement pour une inscription réelle, pas pour modifier le profil.
+`ComptePage` affiche les champs du profil quand elle reçoit un utilisateur. Sans utilisateur, elle ouvre le formulaire d’inscription et ajoute le champ du mot de passe.
 
 ## 7. Validation des saisies et gestion des erreurs
 
@@ -251,7 +245,7 @@ Ces contrôles servent au retour utilisateur. Ils ne remplacent pas les validati
 | --- | --- |
 | Champ obligatoire vide ou e-mail invalide dans le formulaire de compte | Message sous le champ. Aucun envoi. |
 | Réponse HTTP `401` à la connexion | Affichage d’une erreur d’identifiants. |
-| Réponse HTTP `401` à la publication ou à la modification du profil | Suppression de la session réelle et indication de reconnexion. |
+| Réponse HTTP `401` à la publication ou à la modification du profil | Suppression de la session et indication de reconnexion. |
 | Réponse HTTP `403` | Message indiquant que l’action n’est pas autorisée. |
 | Réponse HTTP `422` avec violations | Affichage des messages de validation renvoyés par l’API. |
 | Autre réponse HTTP non attendue | Exception `ApiException` et message d’erreur pour l’écran. |
@@ -279,7 +273,7 @@ La commande `flutter devices` permet de vérifier les appareils disponibles. Si 
 
 ### Compte de connexion
 
-Les identifiants de présentation figurent dans la fiche de situation n° 2 remise au jury. Ouvrir **Messages API → Se connecter** pour les utiliser.
+Les identifiants de présentation figurent dans la fiche de situation n° 2 remise au jury. Ouvrir **Forum → Se connecter** pour les utiliser.
 
 Pour consulter le compte, ouvrir **Profil → Mes informations**. Pour essayer une modification, créer un compte distinct depuis **Se connecter → Créer un compte**. Après un changement d’e-mail, se reconnecter avec la nouvelle adresse. Le bouton **Se déconnecter** se trouve dans **Profil**.
 
@@ -299,10 +293,10 @@ Le 14 décembre 2026, l’analyse statique n’a relevé aucune anomalie. **Les 
 | --- | ---: | --- |
 | `test/gestion_utilisateurs_test.dart` | 8 | Inscription, refus HTTP 401, identifiant absent, accès direct au profil, absence de modification, prénom modifié, changement d’e-mail, déconnexion. |
 | `test/api_test.dart` | 4 | Lecture paginée, réponses, collection vide et erreurs de lecture. |
-| `test/forum_controller_test.dart` | 4 | Séparation des modes, droits et règles des comptes fictifs. |
-| `test/widget_test.dart` | 3 | Affichage du fil, publication et réponse locales, petit écran. |
+| `test/forum_controller_test.dart` | 4 | Tri des discussions et des réponses, publication refusée au visiteur, POST accepté et expiration de session. |
+| `test/widget_test.dart` | 3 | Lecture d’une réponse, connexion suivie d’une publication et affichage sur petit écran avec texte agrandi. |
 
-Les tests unitaires des comptes utilisent `MockClient`. Par exemple, après modification du prénom, le test vérifie qu’un seul PATCH part, que le corps contient uniquement `prenom` et que le profil affiche la nouvelle valeur.
+Les tests Flutter utilisent `MockClient` pour contrôler les réponses HTTP sans écrire sur le serveur. Par exemple, après modification du prénom, le test vérifie qu’un seul PATCH part, que le corps contient uniquement `prenom` et que le profil affiche la nouvelle valeur.
 
 ### Vérifications avec le client Flutter et des échanges HTTP réels
 
@@ -317,4 +311,4 @@ Ces deux contrôles ont utilisé le service HTTP et le contrôleur Dart. Seules 
 
 **Vérification complémentaire sur la 4719.** Contrôler la création et la modification d’un compte d’essai distinct, puis relire les changements après reconnexion. Les essais d’écriture déjà réalisés utilisent la base locale.
 
-**Suite du projet collectif.** L’envoi de réponses, la modification et la suppression de messages ainsi que l’administration des autres comptes restent limités à la démo. La suspension nécessiterait de définir son stockage dans l’API. Ces fonctions sont hors du périmètre individuel présenté.
+**Périmètre collectif.** L’application affiche les réponses existantes. L’envoi de réponses, la modification et la suppression de messages et l’administration des autres comptes restent à développer. La suspension d’un compte nécessiterait aussi un état enregistré et contrôlé par Symfony.

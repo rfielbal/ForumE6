@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_api/api.dart';
 import 'package:flutter_api/forum_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,105 +7,89 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
-  late ForumController c;
-  late int reseau;
-  setUp(() {
-    reseau = 0;
-    c = ForumController(
-      api: ApiService(
-        client: MockClient((r) async {
-          reseau++;
-          expect(r.method, 'GET');
-          return http.Response(
-            '{"member":[{"@id":"/forum/api/messages/50","titre":"API","contenu":"Réel"}]}',
-            200,
-            headers: {'content-type': 'application/ld+json; charset=utf-8'},
-          );
-        }),
-      ),
-    );
-  });
-  tearDown(() => c.dispose());
-
   test(
-    'Les écritures de démo ne touchent ni le réseau ni la liste API',
+    'Le fil trie les discussions et rattache les réponses à leur parent',
     () async {
-      await c.chargerMessages();
-      expect(c.messages.single.titre, 'API');
-      expect(() => c.publier('Interdit', 'Texte'), throwsStateError);
-      c.choisirMode(true);
-      c.connecter(c.utilisateurs.first);
-      c.publier('Essai local', 'Bonjour');
-      c.choisirMode(false);
-      expect(c.messages.single.titre, 'API');
-      expect(reseau, 1);
+      final client = MockClient(
+        (r) async => http.Response(
+          jsonEncode({
+            'member': [
+              {'@id': 'a', 'datePoste': '2026-01-02'},
+              {'@id': 'b', 'datePoste': '2026-02-01'},
+              {'@id': 'c', 'parent': 'a', 'datePoste': '2026-01-05'},
+              {'@id': 'd', 'parent': 'a', 'datePoste': '2026-01-03'},
+            ],
+          }),
+          200,
+        ),
+      );
+      final forum = ForumController(api: ApiService(client: client));
+      addTearDown(forum.dispose);
+      await forum.chargerMessages();
+      final fil = forum.discussions();
+      expect(fil.map((m) => m.id), ['b', 'a']);
+      expect(forum.reponses(fil.last).map((m) => m.id), ['d', 'c']);
     },
   );
 
-  test('Auteur et admin : droits distincts, réponses incluses', () {
-    c.choisirMode(true);
-    final maya = c.utilisateurs[1];
-    final discussion = c.messages.first;
-    c.connecter(c.utilisateurs.first);
-    expect(c.peutModifier(discussion), isFalse);
-    expect(c.peutSupprimer(discussion), isTrue);
-    c.connecter(maya);
-    expect(c.peutModifier(discussion), isTrue);
-    final autre = c.messages[1];
-    expect(() => c.modifier(autre, 'Non', 'Non'), throwsStateError);
-    expect(() => c.supprimer(autre), throwsStateError);
-    final reponse = c.publier('Re', 'Réponse locale', parent: autre);
-    c.modifier(reponse, 'Re', 'Corrigée');
-    expect(c.reponses(autre).single.contenu, 'Corrigée');
-  });
-
-  test('Suppression parent et suspension respectent les règles locales', () {
-    c.choisirMode(true);
-    final admin = c.utilisateurs.first;
-    final maya = c.utilisateurs[1];
-    c.connecter(admin);
-    c.suspendre(maya);
-    c.connecter(maya);
-    expect(c.peutEcrire, isFalse);
-    expect(() => c.publier('Non', 'Non'), throwsStateError);
-    c.connecter(admin);
-    final discussion = c.messages.first;
-    c.supprimer(discussion);
-    expect(
-      c.messages.any(
-        (m) => m.id == discussion.id || m.parentId == discussion.id,
-      ),
-      isFalse,
-    );
-    expect(() => c.suspendre(admin), throwsStateError);
-  });
-
-  test('Inscription membre, modification et suppression anonymisée', () {
-    c.choisirMode(true);
-    final membre = c.enregistrerCompte(
-      'Alex',
-      'Test',
-      'alex@example.test',
-      inscription: true,
-    );
-    expect(membre.admin, isFalse);
-    expect(c.utilisateur, membre);
-    expect(
-      () => c.enregistrerCompte('Faux', 'Admin', 'a@example.test'),
+  test('Un visiteur ne peut pas publier', () async {
+    final client = MockClient((r) async => fail('Aucun appel HTTP attendu'));
+    final forum = ForumController(api: ApiService(client: client));
+    addTearDown(forum.dispose);
+    await expectLater(
+      forum.publierSurApi('Titre', 'Contenu'),
       throwsStateError,
     );
-    final message = c.publier('Mon message', 'Contenu');
-    c.connecter(c.utilisateurs.first);
-    c.enregistrerCompte(
-      'Alexandre',
-      'Test',
-      'alex@example.test',
-      compte: membre,
-    );
-    expect(message.auteur.prenom, 'Alexandre');
-    c.supprimerCompte(membre);
-    expect(message.auteur.nomComplet, 'Compte supprimé');
-    expect(c.utilisateurs.contains(membre), isFalse);
-    expect(reseau, 0);
+    expect(forum.discussions(), isEmpty);
+  });
+
+  group('Publication après connexion', () {
+    late ForumController forum;
+    late int statut;
+
+    setUp(() async {
+      final client = MockClient((r) async {
+        if (r.url.path.endsWith('/authentication_token')) {
+          return http.Response('{"token":"jeton","data":{"id":7}}', 200);
+        }
+        if (r.url.path.endsWith('/users/7')) {
+          return http.Response(
+            '{"@id":"/forum/api/users/7","prenom":"Alex","nom":"Test"}',
+            200,
+          );
+        }
+        expect(r.url.path, '/forum/api/messages');
+        expect(r.method, 'POST');
+        expect(r.headers['Authorization'], 'Bearer jeton');
+        final body = jsonDecode(r.body);
+        expect(body['user'], '/forum/api/users/7');
+        expect(body['titre'], 'Titre');
+        return http.Response(
+          jsonEncode({...body, '@id': '/forum/api/messages/5'}),
+          statut,
+        );
+      });
+      forum = ForumController(api: ApiService(client: client));
+      await forum.connecterApi('membre@example.test', 'secret');
+    });
+    tearDown(() => forum.dispose());
+
+    test('Un POST accepté ajoute la discussion dans Mes messages', () async {
+      statut = 201;
+      await forum.publierSurApi('Titre', 'Contenu');
+      final message = forum.discussions(seulementLesMiens: true).single;
+      expect(message.id, '/forum/api/messages/5');
+      expect(message.auteur.id, forum.utilisateur!.id);
+    });
+
+    test('Un refus 401 ferme la session et ne crée aucun message', () async {
+      statut = 401;
+      await expectLater(
+        forum.publierSurApi('Titre', 'Contenu'),
+        throwsA(isA<ApiException>()),
+      );
+      expect(forum.utilisateur, isNull);
+      expect(forum.discussions(), isEmpty);
+    });
   });
 }

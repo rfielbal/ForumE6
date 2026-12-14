@@ -24,19 +24,14 @@ class ProfilPage extends StatelessWidget {
     if (compte == null) {
       return EtatVide(
         'Votre espace personnel',
-        controller.demonstration
-            ? 'Choisissez un compte pour essayer la démo.'
-            : 'Connectez-vous à votre compte du forum.',
+        'Connectez-vous à votre compte du forum.',
         action: () => demanderConnexion(context, controller),
-        bouton: controller.demonstration
-            ? 'Choisir un compte de démo'
-            : 'Se connecter',
+        bouton: 'Se connecter',
       );
     }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (controller.demonstration) const BandeauDemo(),
         const SizedBox(height: 20),
         Card(
           child: Padding(
@@ -58,15 +53,9 @@ class ProfilPage extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(compte.email),
-                Text(
-                  !controller.demonstration
-                      ? 'Compte connecté'
-                      : compte.suspendu
-                      ? 'Compte suspendu'
-                      : compte.admin
-                      ? 'Administrateur'
-                      : 'Membre',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                const Text(
+                  'Compte connecté',
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -80,7 +69,6 @@ class ProfilPage extends StatelessWidget {
                 leading: const Icon(Icons.person_outline),
                 title: const Text('Mes informations'),
                 trailing: const Icon(Icons.chevron_right),
-                enabled: controller.peutEcrire,
                 onTap: () async {
                   // « Mes informations » ouvre le formulaire prérempli et attend true avant
                   // d’afficher la confirmation.
@@ -119,11 +107,9 @@ class ProfilPage extends StatelessWidget {
           label: const Text('Se déconnecter'),
         ),
         const SizedBox(height: 16),
-        Text(
-          controller.demonstration
-              ? 'Les essais restent en mémoire jusqu’au redémarrage de l’application.'
-              : 'Vous restez connecté jusqu’à la déconnexion ou à la fermeture de l’application.',
-          style: const TextStyle(fontSize: 13, color: Colors.black54),
+        const Text(
+          'La session se termine à la déconnexion ou à la fermeture de l’application.',
+          style: TextStyle(fontSize: 13, color: Colors.black54),
         ),
       ],
     );

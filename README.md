@@ -1,6 +1,6 @@
 # Forum — Flutter
 
-Projet en équipe · BTS SIO SLAM · Situation 2
+Projet en binôme · BTS SIO SLAM · Situation 2
 
 La branche `gestion-utilisateurs` couvre l’inscription, la connexion, le profil personnel et la déconnexion. Le POST de connexion renvoie un jeton et `data.id`. L’application utilise cet identifiant pour charger le profil en un seul GET.
 
@@ -10,10 +10,10 @@ Les identifiants du compte de présentation sont fournis dans la fiche de situat
 
 ## Fonctions du projet
 
-Les points **1 à 4, 7 et 8** du cahier des charges sont reliés à l’API :
+L’application couvre les points **1 à 4, 7 et 8** du cahier des charges.
 
-1. Lire les messages : `GET /forum/api/messages`, avec pagination.
-2. Se connecter : `POST /forum/api/authentication_token` avec l’e-mail et le mot de passe.
+1. Lire les discussions et leurs réponses avec `GET /forum/api/messages`, avec pagination.
+2. Se connecter avec `POST /forum/api/authentication_token` puis charger le profil avec `GET /forum/api/users/{id}`.
 3. Se déconnecter : supprimer la session et le token en mémoire.
 4. Publier : `POST /forum/api/messages` avec `Authorization: Bearer <token>`.
 
@@ -23,8 +23,8 @@ Les points **1 à 4, 7 et 8** du cahier des charges sont reliés à l’API :
 
 ## Utiliser l’application
 
-Dans **Messages API**, appuyer sur **Se connecter**, saisir un compte existant,
-puis utiliser **+ Message**. Le message est envoyé au vrai serveur et apparaît
+Dans **Forum**, appuyer sur **Se connecter**, saisir un compte existant,
+puis utiliser **+ Message**. Le message est envoyé au serveur et apparaît
 après sa confirmation. Pour vérifier sa persistance, actualiser le fil.
 La déconnexion se trouve dans **Profil**.
 
@@ -44,10 +44,6 @@ complète de l’app. Le mot de passe n’est pas enregistré. L’API ne docume
 une route de déconnexion : l’app oublie le token, sans le révoquer côté serveur.
 Si le serveur refuse un token (401), l’app demande une nouvelle connexion.
 
-**Démo locale** conserve les anciens essais : réponses, modification/suppression,
-administration (ainsi que des comptes fictifs). Ces fonctions ne sont pas
-encore reliées au serveur. Les données de démo disparaissent au redémarrage.
-
 ## Lire et modifier le code
 
 | Fichier | Rôle |
@@ -55,9 +51,10 @@ encore reliées au serveur. Les données de démo disparaissent au redémarrage.
 | `lib/api.dart` | Les requêtes HTTP et leurs erreurs |
 | `lib/models.dart` | Message, Utilisateur et Session (token + utilisateur) |
 | `lib/forum_controller.dart` | Les données partagées et les actions |
-| `lib/pages/connexion_page.dart` | Formulaire e-mail/mot de passe et ancien choix de compte démo |
-| `lib/pages/compte_page.dart` | Formulaire partagé : inscription, profil réel et comptes de démo |
-| `lib/pages/redaction_page.dart` | Formulaire partagé, envoi réel ou local selon le mode |
+| `lib/pages/connexion_page.dart` | Connexion par e-mail et mot de passe |
+| `lib/pages/compte_page.dart` | Formulaire commun à l’inscription et à la modification du profil |
+| `lib/pages/redaction_page.dart` | Publication d’une nouvelle discussion |
+| `lib/pages/discussion_page.dart` | Lecture du message et des réponses déjà reçues |
 | `lib/pages/accueil_page.dart` | Fil des messages et bouton + |
 | `lib/pages/profil_page.dart` | Compte connecté et déconnexion |
 | `lib/theme.dart` | Couleurs et styles |

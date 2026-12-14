@@ -34,13 +34,11 @@ class CarteMessage extends StatelessWidget {
     super.key,
     required this.message,
     this.onTap,
-    this.onModifier,
     this.nombreReponses,
     this.complet = false,
   });
   final Message message;
   final VoidCallback? onTap;
-  final VoidCallback? onModifier;
   final int? nombreReponses;
   final bool complet;
 
@@ -81,12 +79,6 @@ class CarteMessage extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (onModifier != null)
-                  IconButton(
-                    tooltip: 'Modifier mon message',
-                    onPressed: onModifier,
-                    icon: const Icon(Icons.edit_outlined, size: 21),
-                  ),
               ],
             ),
             // Le titre apparaît pour une discussion principale. Le fil limite l’aperçu à trois
@@ -172,25 +164,6 @@ class EtatVide extends StatelessWidget {
   );
 }
 
-// Bandeau affiché sur les écrans qui manipulent les comptes et messages fictifs.
-class BandeauDemo extends StatelessWidget {
-  const BandeauDemo({super.key});
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    color: const Color(0xFFFAEEEB),
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-    child: const Text(
-      'DÉMO LOCALE · Aucun changement sur le serveur',
-      style: TextStyle(
-        fontSize: 12,
-        color: Color(0xFF8D2B1F),
-        fontWeight: FontWeight.w600,
-      ),
-    ),
-  );
-}
-
 // Affiche le texte dans un SnackBar temporaire au bas de l’écran.
 void informer(BuildContext context, String texte) {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texte)));
@@ -201,7 +174,7 @@ Future<bool> confirmer(
   BuildContext context,
   String titre,
   String texte, {
-  String action = 'Supprimer',
+  required String action,
 }) async =>
     await showDialog<bool>(
       context: context,

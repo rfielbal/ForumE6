@@ -1,5 +1,4 @@
-// Gère la connexion au forum par e-mail et mot de passe, ou la sélection d’un compte fictif en
-// démo.
+// Authentifie le visiteur par e-mail et mot de passe et propose l’inscription.
 
 import 'package:flutter/material.dart';
 import '../api.dart';
@@ -7,106 +6,28 @@ import '../forum_controller.dart';
 import '../widgets.dart';
 import 'compte_page.dart';
 
-class ConnexionPage extends StatelessWidget {
-  const ConnexionPage({super.key, required this.controller});
-  final ForumController controller;
-  @override
-  Widget build(BuildContext context) => controller.demonstration
-      ? _demo(context)
-      : _ConnexionApi(controller: controller);
-
-  Widget _demo(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Connexion de démonstration')),
-    body: ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        const BandeauDemo(),
-        const SizedBox(height: 24),
-        Text(
-          'Choisir un compte',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Ces comptes sont fictifs et sans mot de passe. Vous pouvez tester les droits d’un membre ou d’un administrateur.',
-        ),
-        const SizedBox(height: 24),
-        for (final compte in controller.utilisateurs) ...[
-          Card(
-            child: ListTile(
-              leading: Avatar(compte),
-              title: Text(compte.nomComplet),
-              subtitle: Text(
-                compte.suspendu
-                    ? 'Suspendu · lecture uniquement'
-                    : compte.admin
-                    ? 'Administrateur'
-                    : 'Membre',
-              ),
-              trailing: const Icon(Icons.chevron_right),
-              // En démo, toucher un nom sélectionne directement le compte correspondant.
-              onTap: () {
-                controller.connecter(compte);
-                Navigator.pop(context, true);
-              },
-            ),
-          ),
-          const SizedBox(height: 10),
-        ],
-        const SizedBox(height: 14),
-        OutlinedButton(
-          onPressed: () async {
-            final resultat = await Navigator.push<bool>(
-              context,
-              MaterialPageRoute(
-                builder: (_) =>
-                    ComptePage(controller: controller, inscription: true),
-              ),
-            );
-            if (context.mounted && resultat == true) {
-              Navigator.pop(context, true);
-            }
-          },
-          child: const Text('Créer un compte de démo'),
-        ),
-      ],
-    ),
-  );
-}
-
 // Renvoie true si le compte actif peut écrire, après connexion si nécessaire.
 Future<bool> demanderConnexion(
   BuildContext context,
   ForumController controller,
 ) async {
-  if (controller.utilisateur == null) {
-    if (!context.mounted) return false;
-    await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(builder: (_) => ConnexionPage(controller: controller)),
-    );
-  }
-  if (!controller.peutEcrire) {
-    if (context.mounted && controller.utilisateur?.suspendu == true) {
-      informer(
-        context,
-        'Ce compte est suspendu. Il peut seulement lire les messages.',
-      );
-    }
-    return false;
-  }
-  return true;
+  if (controller.peutEcrire) return true;
+  final connecte = await Navigator.push<bool>(
+    context,
+    MaterialPageRoute(builder: (_) => ConnexionPage(controller: controller)),
+  );
+  return connecte == true;
 }
 
 // Le formulaire conserve son état local pendant la requête (saisie, attente, erreur).
-class _ConnexionApi extends StatefulWidget {
-  const _ConnexionApi({required this.controller});
+class ConnexionPage extends StatefulWidget {
+  const ConnexionPage({super.key, required this.controller});
   final ForumController controller;
   @override
-  State<_ConnexionApi> createState() => _ConnexionApiState();
+  State<ConnexionPage> createState() => _ConnexionPageState();
 }
 
-class _ConnexionApiState extends State<_ConnexionApi> {
+class _ConnexionPageState extends State<ConnexionPage> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -125,8 +46,7 @@ class _ConnexionApiState extends State<_ConnexionApi> {
     final email = await Navigator.push<String>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            ComptePage(controller: widget.controller, inscription: true),
+        builder: (_) => ComptePage(controller: widget.controller),
       ),
     );
     if (!mounted || email == null) return;

@@ -7,16 +7,12 @@ class Utilisateur {
     required this.prenom,
     required this.nom,
     this.email = '',
-    this.admin = false,
-    this.suspendu = false,
   });
 
   final String id;
-  String prenom;
-  String nom;
-  String email;
-  final bool admin;
-  bool suspendu;
+  final String prenom;
+  final String nom;
+  final String email;
 
   String get nomComplet => '$prenom $nom'.trim();
   // L’avatar utilise la première lettre de chaque partie non vide du nom.
@@ -25,8 +21,7 @@ class Utilisateur {
     nom,
   ].where((s) => s.isNotEmpty).map((s) => s[0]).join().toUpperCase();
 
-  // Construit le compte à partir du JSON. Les champs admin et suspendu gardent ici leur valeur
-  // par défaut.
+  // Le profil et l’auteur d’un message utilisent le même format JSON.
   factory Utilisateur.fromJson(Map<String, dynamic> json) => Utilisateur(
     id: json['@id']?.toString() ?? '',
     email: json['email']?.toString() ?? '',
@@ -46,8 +41,8 @@ class Message {
   });
 
   final String id;
-  String titre;
-  String contenu;
+  final String titre;
+  final String contenu;
   final Utilisateur auteur;
   final DateTime? date;
   // Une discussion a un parent nul. Une réponse référence le message auquel elle se rattache.

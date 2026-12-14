@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_api/api.dart';
 import 'package:flutter_api/forum_controller.dart';
@@ -8,77 +10,81 @@ import 'package:http/testing.dart';
 
 void main() {
   late ForumController c;
+
   setUp(() {
-    c = ForumController(
-      api: ApiService(
-        client: MockClient((r) async {
-          expect(r.method, 'GET');
-          return http.Response(
-            '{"member":[{"@id":"/forum/api/messages/1","titre":"Message réel",'
-            '"contenu":"Lecture publique","user":{"prenom":"Auteur","nom":"Test"}}]}',
-            200,
-            headers: {'content-type': 'application/ld+json; charset=utf-8'},
-          );
+    final client = MockClient((r) async {
+      if (r.url.path.endsWith('/authentication_token')) {
+        return http.Response('{"token":"jeton","data":{"id":7}}', 200);
+      }
+      if (r.url.path.endsWith('/users/7')) {
+        return http.Response(
+          '{"@id":"/forum/api/users/7","prenom":"Alex","nom":"Test"}',
+          200,
+        );
+      }
+      expect(r.url.path, '/forum/api/messages');
+      if (r.method == 'POST') {
+        return http.Response(r.body, 201);
+      }
+      return http.Response(
+        jsonEncode({
+          'member': [
+            {
+              '@id': '/forum/api/messages/1',
+              'titre': 'Question',
+              'contenu': 'Quel horaire ?',
+            },
+            {
+              '@id': '/forum/api/messages/2',
+              'parent': '/forum/api/messages/1',
+              'contenu': 'Lundi matin',
+            },
+          ],
         }),
-      ),
-    );
+        200,
+      );
+    });
+    c = ForumController(api: ApiService(client: client));
   });
   tearDown(() => c.dispose());
 
-  testWidgets('Lecture réelle, puis publication locale par le formulaire', (
-    t,
-  ) async {
-    t.view.physicalSize = const Size(402, 874);
-    t.view.devicePixelRatio = 1;
-    addTearDown(t.view.resetPhysicalSize);
-    addTearDown(t.view.resetDevicePixelRatio);
+  testWidgets('Un visiteur ouvre une discussion et lit sa réponse', (t) async {
     await t.pumpWidget(ForumApp(controller: c));
     await t.pumpAndSettle();
-    expect(find.text('Message réel'), findsOneWidget);
-    await t.tap(find.text('Démo locale'));
+    expect(find.text('Lundi matin'), findsNothing);
+    await t.tap(find.text('Question'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Se connecter'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Camille Martin'));
-    await t.pumpAndSettle();
-    expect(find.text('Gestion'), findsOneWidget);
-    await t.tap(find.widgetWithText(FloatingActionButton, 'Message'));
-    await t.pumpAndSettle();
-    await t.enterText(find.byType(TextFormField).first, 'Premier essai');
-    await t.enterText(
-      find.byType(TextFormField).last,
-      'Un message de démonstration.',
-    );
-    await t.ensureVisible(find.text('Publier le message'));
-    await t.tap(find.text('Publier le message'));
-    await t.pumpAndSettle();
-    expect(c.discussions().first.titre, 'Premier essai');
-    expect(find.text('Premier essai'), findsOneWidget);
-    expect(t.takeException(), isNull);
+    expect(find.text('Lundi matin'), findsOneWidget);
   });
 
-  testWidgets('Le membre reprend une réponse après la connexion', (t) async {
-    await t.pumpWidget(ForumApp(controller: c));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Démo locale'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Par où commencer un projet Flutter ?'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Se connecter pour répondre'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Maya Laurent'));
-    await t.pumpAndSettle();
-    expect(find.text('Votre réponse'), findsOneWidget);
-    await t.enterText(find.byType(TextFormField), 'Merci pour les conseils.');
-    await t.ensureVisible(find.text('Publier la réponse'));
-    await t.tap(find.text('Publier la réponse'));
-    await t.pumpAndSettle();
-    expect(
-      c.reponses(c.messages.first).last.contenu,
-      'Merci pour les conseils.',
-    );
-    expect(t.takeException(), isNull);
-  });
+  testWidgets(
+    'Le bouton Message demande la connexion puis ouvre la rédaction',
+    (t) async {
+      t.view.physicalSize = const Size(402, 874);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      await t.pumpWidget(ForumApp(controller: c));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Message'));
+      await t.pumpAndSettle();
+      expect(find.text('Connexion'), findsOneWidget);
+      await t.enterText(
+        find.byType(TextFormField).first,
+        'membre@example.test',
+      );
+      await t.enterText(find.byType(TextFormField).last, 'secret');
+      await t.tap(find.text('Se connecter'));
+      await t.pumpAndSettle();
+      expect(find.text('Nouveau message'), findsOneWidget);
+      await t.enterText(find.byType(TextFormField).first, 'Rendez-vous');
+      await t.enterText(find.byType(TextFormField).last, 'Au gymnase');
+      await t.ensureVisible(find.text('Publier le message'));
+      await t.tap(find.text('Publier le message'));
+      await t.pumpAndSettle();
+      expect(find.text('Rendez-vous'), findsOneWidget);
+    },
+  );
 
   testWidgets('Petit écran et texte agrandi sans débordement du fil', (
     t,
@@ -89,8 +95,7 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
-    c.choisirMode(true);
-    c.connecter(c.utilisateurs.first);
+    await c.connecterApi('membre@example.test', 'secret');
     await t.pumpWidget(ForumApp(controller: c));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull);
