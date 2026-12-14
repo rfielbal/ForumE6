@@ -2,7 +2,7 @@
 
 **BTS SIO · Option SLAM · Épreuve E6 · Situation 2**
 
-**Projet en équipe · Gestion des comptes utilisateurs · 13 décembre 2026**
+**Projet en équipe · Gestion des comptes utilisateurs · 14 décembre 2026**
 
 Forum est une application mobile qui permet de lire des discussions et de publier des messages. Ma contribution couvre l’inscription, la connexion, la consultation et la modification de son propre profil, puis la déconnexion. Elle correspond aux points **2, 3, 7 et 8** du cahier des charges.
 
@@ -13,7 +13,7 @@ Forum est une application mobile qui permet de lire des discussions et de publie
 | API hébergée et catalogue interactif | [https://4719.s3.nuage-peda.fr/forum/api](https://4719.s3.nuage-peda.fr/forum/api) |
 | Essai du profil | [Installation et compte de présentation](#8-installation-et-exécution) |
 
-Les évolutions présentées se trouvent sur la branche `gestion-utilisateurs` de chaque dépôt. Flutter utilise l’API de la 4719. Les changements apportés à la branche Symfony ont été vérifiés sur une copie locale distincte du serveur hébergé.
+Les évolutions présentées se trouvent sur la branche `gestion-utilisateurs` de chaque dépôt. La 4719 utilise cette branche de l’API depuis le 14 décembre 2026. Flutter appelle les routes sous le préfixe `/forum/api`.
 
 ## Sommaire
 
@@ -101,7 +101,19 @@ Tous les fichiers ci-dessous se trouvent dans le dossier du projet Flutter.
 | `src/Entity/Message.php` | Associe un message à un auteur obligatoire et, pour une réponse, au message parent. |
 | `migrations/` | Crée les tables et leurs contraintes, dont l’unicité de l’e-mail et le parent facultatif. |
 
-Le groupe `user:write` accepte les quatre champs d’inscription. Pour le PATCH, `user:profile` accepte uniquement le prénom, le nom et l’e-mail. Le titulaire du compte ou un administrateur peut effectuer cette opération. Sur cette branche, `user:item` limite les réponses du POST et du PATCH aux informations du profil. Le mot de passe haché reste en base.
+### Sérialisation des données du compte
+
+Dans [User.php](https://github.com/rfielbal/ForumAPIE6/blob/gestion-utilisateurs/src/Entity/User.php), les attributs `#[Groups]` associent chaque propriété à un ou plusieurs groupes. Chaque opération choisit les groupes à utiliser pour recevoir et renvoyer les données.
+
+| Opération | Du JSON vers l’objet User · désérialisation | De l’objet User vers le JSON-LD · sérialisation |
+| --- | --- | --- |
+| Inscription par POST | `user:write` accepte `prenom`, `nom`, `email` et `password`. | `user:item` renvoie `id`, `prenom`, `nom` et `email`. |
+| Lecture du profil par GET | Aucun corps de requête. | `user:item` renvoie les quatre données du profil. |
+| Modification par PATCH | `user:profile` accepte uniquement `prenom`, `nom` et `email`. | `user:item` renvoie le profil à jour. |
+
+Le groupe de lecture existait déjà pour le GET. Je l’ai réutilisé pour le POST et le PATCH afin que le mot de passe haché reste hors de ces réponses. Le JSON-LD contient aussi des métadonnées, dont `@id`, l’adresse de la ressource.
+
+Pour le PATCH, `security` vérifie que le demandeur est le titulaire ou un administrateur. Le groupe sélectionné par `denormalizationContext` détermine ensuite les propriétés modifiables. Après enregistrement par Doctrine, `normalizationContext` détermine les données du profil que Flutter reçoit.
 
 ### Mise à jour des écrans
 
@@ -281,7 +293,7 @@ flutter test
 
 ## 9. Vérifications et limites
 
-Le 13 décembre 2026, l’analyse statique n’a relevé aucune anomalie. **Les 19 tests Flutter ont réussi, dont les 8 tests unitaires consacrés aux comptes.**
+Le 14 décembre 2026, l’analyse statique n’a relevé aucune anomalie. **Les 19 tests Flutter ont réussi, dont les 8 tests unitaires consacrés aux comptes.**
 
 | Fichier | Tests | Vérifications |
 | --- | ---: | --- |
@@ -299,10 +311,10 @@ Les tests unitaires des comptes utilisent `MockClient`. Par exemple, après modi
 | API de la 4719 | Connexion avec le compte de présentation, lecture du profil et déconnexion locale. | Le POST et le GET renvoient `200`. L’adresse du profil correspond au compte fourni. |
 | API Symfony de la branche sur une base MariaDB isolée | Inscription, connexion, modification du prénom et du nom, changement d’e-mail et reconnexion. | Création en `201`, modifications en `200`. Le membre retrouve les nouvelles valeurs et le même identifiant. |
 
-Ces deux contrôles ont utilisé le service HTTP et le contrôleur Dart. Seules les adresses de l’API ont été adaptées pour la copie locale. Aucune inscription ni modification du compte de présentation n’a été effectuée sur la 4719 lors de cette vérification.
+Ces deux contrôles ont utilisé le service HTTP et le contrôleur Dart. Seules les adresses de l’API ont été adaptées pour la copie locale. Le 14 décembre, après le déploiement de la branche Symfony, j’ai contrôlé les schémas du POST et du PATCH dans Swagger. La connexion et la lecture du profil ont de nouveau renvoyé HTTP 200 sur la 4719. Les écritures ont été testées en local.
 
 ## 10. Travaux restants
 
-**Mise en ligne.** Les changements Symfony de la branche restent à intégrer et à déployer sur la 4719. Après déploiement, vérifier l’inscription et la modification sur un compte d’essai distinct.
+**Vérification complémentaire sur la 4719.** Contrôler la création et la modification d’un compte d’essai distinct, puis relire les changements après reconnexion. Les essais d’écriture déjà réalisés utilisent la base locale.
 
 **Suite du projet collectif.** L’envoi de réponses, la modification et la suppression de messages ainsi que l’administration des autres comptes restent limités à la démo. La suspension nécessiterait de définir son stockage dans l’API. Ces fonctions sont hors du périmètre individuel présenté.
